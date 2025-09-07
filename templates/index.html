@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>URLGuardian🔎 | Cek Status URL Lengkap</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+
+<!-- favicon inline -->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'>
+  <rect width='32' height='32' rx='6' ry='6' fill='%23000000'/>
+  <path d='M16 4 L28 10 L28 18 C28 24 22 28 16 30 C10 28 4 24 4 18 L4 10 Z'
+        fill='none' stroke='%2376b900' stroke-width='2'/>
+  <text x='16' y='20' text-anchor='middle' font-size='10' fill='%2376b900'
+        font-family='Arial'>UG</text>
+</svg>">
+
+<style>
+/* ====== BACKGROUND ====== */
+body {
+  position: relative;
+  background: radial-gradient(circle at top, #0d0d0d 0%, #000 100%);
+  color: #e0e0e0;
+  font-family: "Roboto", sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+.bg-network {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  z-index: -1;
+}
+.bg-network line, .bg-network circle {
+  stroke: #76b900;
+  opacity: 0.2;
+  animation: float 12s linear infinite alternate;
+}
+.bg-network circle {
+  fill: #76b900;
+  animation: pulse 4s ease-in-out infinite;
+}
+.label-green {
+  color: #76b900;
+  text-shadow: 0 0 6px #76b900;
+}
+
+
+/* Animasi garis bergerak sedikit */
+@keyframes float {
+  0% { transform: translateY(0) translateX(0);}
+  100% { transform: translateY(-10px) translateX(10px);}
+}
+@keyframes pulse {
+  0%,100% { opacity: 0.2; r: 1; }
+  50% { opacity: 0.5; r: 2; }
+}
+
+/* ====== TEMA UI ====== */
+h2 {
+  color: #76b900;
+  text-shadow: 0 0 10px #76b900;
+  animation: fadeDown 0.8s ease-out;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .5rem;
+}
+.card {
+  background-color: #111;
+  border: 1px solid #1f1f1f;
+  border-radius: 15px;
+  box-shadow: 0 0 15px rgba(118,185,0,0.2);
+  animation: fadeUp 0.8s ease-out;
+  width: 100%;
+}
+.form-control {
+  background-color: #1a1a1a;
+  border: 1px solid #333;
+  color: #e0e0e0;
+}
+.form-control:focus {
+  background-color: #1a1a1a;
+  color: #fff;
+  border-color: #76b900;
+  box-shadow: 0 0 6px #76b900;
+}
+.btn-primary {
+  background: #76b900;
+  border: none;
+  font-weight: 600;
+  color: #000;
+  transition: 0.3s;
+}
+.btn-primary:hover {
+  background: #92e400;
+  transform: translateY(-2px);
+  box-shadow: 0 0 10px #76b900;
+}
+textarea { font-family: monospace; }
+.table { color: #ddd; }
+.table-dark { background: #1f1f1f; }
+.badge { font-size: 0.9rem; box-shadow: 0 0 6px rgba(0,0,0,0.4); }
+
+@keyframes fadeDown {
+  from { opacity: 0; transform: translateY(-10px);}
+  to   { opacity: 1; transform: translateY(0);}
+}
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(10px);}
+  to   { opacity: 1; transform: translateY(0);}
+}
+tbody tr:hover {
+  background-color: rgba(118,185,0,0.1);
+  box-shadow: inset 0 0 5px #76b900;
+  transition: 0.2s;
+}
+.icon {
+  width: 18px;
+  height: 18px;
+  fill: #76b900;
+  vertical-align: middle;
+}
+
+/* Placeholder warna abu terang */
+::placeholder {
+  color: #aaa !important;
+  opacity: 1; /* biar gak terlalu transparan */
+}
+
+/* Teks keterangan card biar lebih jelas */
+.card-body p, 
+.card-body ul, 
+.card-body li {
+  color: #e0e0e0; /* abu terang */
+}
+
+.spinner-border {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-width: .2em;
+}
+</style>
+</head>
+<!-- Canvas Background -->
+<canvas id="net-bg"></canvas>
+<script>
+  const canvas = document.getElementById("net-bg");
+  const ctx = canvas.getContext("2d");
+  let w, h;
+  const nodes = [];
+  const nodeCount = 40; // lebih ringan
+  const maxDist = 120;
+
+  function resize() {
+    w = canvas.width = window.innerWidth;
+    h = canvas.height = window.innerHeight;
+    nodes.length = 0;
+    for (let i = 0; i < nodeCount; i++) {
+      nodes.push({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        vx: (Math.random() - 0.5) * 0.6,
+        vy: (Math.random() - 0.5) * 0.6
+      });
+    }
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = "#76b900";
+    for (let p of nodes) {
+      p.x += p.vx;
+      p.y += p.vy;
+      if (p.x < 0 || p.x > w) p.vx *= -1;
+      if (p.y < 0 || p.y > h) p.vy *= -1;
+
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = "rgba(118,185,0,0.25)";
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) {
+        const dx = nodes[i].x - nodes[j].x;
+        const dy = nodes[i].y - nodes[j].y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < maxDist) {
+          ctx.globalAlpha = 1 - dist / maxDist;
+          ctx.beginPath();
+          ctx.moveTo(nodes[i].x, nodes[i].y);
+          ctx.lineTo(nodes[j].x, nodes[j].y);
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(draw);
+  }
+
+  resize();
+  draw();
+  window.addEventListener("resize", resize);
+
+  canvas.style.position = "fixed";
+  canvas.style.top = "0";
+  canvas.style.left = "0";
+  canvas.style.zIndex = "-1";
+</script>
+
+<body>
+
+<!-- LAYER BACKGROUND SVG -->
+<svg class="bg-network" preserveAspectRatio="xMidYMid slice">
+  <!-- beberapa garis -->
+  <line x1="10%" y1="20%" x2="30%" y2="40%"/>
+  <line x1="30%" y1="40%" x2="60%" y2="20%"/>
+  <line x1="60%" y1="20%" x2="80%" y2="50%"/>
+  <line x1="20%" y1="70%" x2="50%" y2="50%"/>
+  <line x1="50%" y1="50%" x2="75%" y2="80%"/>
+  <!-- beberapa titik -->
+  <circle cx="30%" cy="40%" r="1"/>
+  <circle cx="60%" cy="20%" r="1"/>
+  <circle cx="50%" cy="50%" r="1"/>
+  <circle cx="20%" cy="70%" r="1"/>
+  <circle cx="75%" cy="80%" r="1"/>
+</svg>
+
+<div class="container py-5">
+  <h2 class="fw-bold">
+    <svg class="icon" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27a6.471 6.471 0 001.48-5.34C15.35 5.4 12.28 3 8.5 3S1.65 5.4 2.09 8.39A6.471 6.471 0 003.5 13l-.27.28v.79l5 5 1.41-1.41-5-5z"/></svg>
+    URLGuardian
+  </h2>
+
+  <div class="card shadow p-4 mt-4">
+  <div class="card-body">
+    <h3 class="fw-bold text-success mb-3" style="text-shadow:0 0 8px #76b900;">
+      🔎 Apa itu URLGuardian?
+    </h3>
+    <p style="color:#e0e0e0;">
+      <strong>URLGuardian</strong> adalah sebuah alat pemeriksa domain dan URL 
+      yang dirancang untuk membantu Anda memahami kondisi sebuah website secara menyeluruh. 
+      Dengan sistem ini, Anda dapat mengetahui apakah sebuah domain:
+    </p>
+    <ul style="color:#e0e0e0;">
+      <li>📌 <span class="text-success">Sudah terindeks</span> di Google atau belum.</li>
+      <li>🛡️ Terdaftar di <span class="text-success">Google SafeBrowsing</span> sebagai aman atau berpotensi berbahaya (phishing/malware).</li>
+      <li>🚫 Masuk ke daftar blokir <span class="text-success">Nawala/TrustPositif</span> di Indonesia.</li>
+      <li>🌐 Status <span class="text-success">Hosting</span>, apakah aktif, suspend, atau tidak bisa diakses.</li>
+    </ul>
+    <p style="color:#e0e0e0;">
+      Tujuan utama URLGuardian adalah memberi <span class="text-success fw-semibold">transparansi</span> 
+      kepada pengguna internet dalam mengecek kesehatan sebuah domain. 
+      Dengan mengetahui status ini, Anda bisa segera mengambil langkah tepat: 
+      mengindeks website ke Google, menghapus malware, menghubungi penyedia hosting, 
+      atau mencari solusi bila domain diblokir.
+    </p>
+    <p style="color:#e0e0e0;">
+      👉 Singkatnya, <strong>URLGuardian</strong> bukan hanya alat pengecek, 
+      tetapi juga <span class="text-success">panduan praktis</span> untuk membantu Anda menjaga website tetap 
+      <span class="text-success">aktif</span>, <span class="text-success">aman</span>, dan mudah diakses oleh semua orang.
+      <span class="text-success" style="position: center;">Create by: Sai-Dev "8j"</span>
+    </p>
+  </div>
+</div>
+
+
+  <body>
+
+  <!-- ... konten lain ... -->
+
+  <form id="cekForm" class="mb-4">
+    <div class="mb-3">
+      <label for="urls" class="form-label fw-semibold" style="color:#76b900;text-shadow:0 0 6px #76b900;">
+        Masukkan URL (satu per baris):
+      </label>
+      <textarea name="urls" id="urls" class="form-control shadow-sm" rows="5" placeholder="contoh: https://www.example.com"></textarea>
+    </div>
+    <div class="text-center">
+      <button id="cekBtn" type="submit" class="btn btn-primary btn-lg shadow">
+        <span id="btnText">🔎 Cek Sekarang</span>
+        <span id="btnSpinner" class="spinner-border spinner-border-sm text-dark ms-2 d-none" role="status"></span>
+      </button>
+    </div>
+  </form>
+
+  <!-- wadah hasil -->
+  <div id="resultContainer"></div>
+
+  <!-- taruh script di bawah -->
+  <script>
+    const form = document.getElementById("cekForm");
+    const urlsInput = document.getElementById("urls");
+    const cekBtn = document.getElementById("cekBtn");
+    const btnText = document.getElementById("btnText");
+    const btnSpinner = document.getElementById("btnSpinner");
+    const resultContainer = document.getElementById("resultContainer");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      // tampilkan spinner
+      cekBtn.disabled = true;
+      btnText.textContent = "Memeriksa...";
+      btnSpinner.classList.remove("d-none");
+      resultContainer.innerHTML = "";
+
+      try {
+        const response = await fetch("/cek", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ urls: urlsInput.value })
+        });
+
+        const data = await response.json();
+        const results = data.results || [];
+        const warning = data.warning;
+
+        // tampilkan warning kalau ada
+        if (warning) {
+          resultContainer.innerHTML = `<p class="text-warning mt-3">${warning}</p>`;
+        }
+
+        // generate tabel hasil
+        if (results.length > 0) {
+          let html = `
+            <div class="card shadow p-3 mt-4">
+              <div class="card-body">
+                <div class="table-responsive">
+                  <table class="table table-bordered table-hover align-middle text-center">
+                    <thead class="table-dark">
+                      <tr>
+                        <th>URL</th>
+                        <th>Google Index</th>
+                        <th>SafeBrowsing</th>
+                        <th>Nawala</th>
+                        <th>Hosting</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+          `;
+
+          results.forEach(r => {
+            const badge = (status) => {
+              if (status.includes("✔") || status.includes("Aman") || status.includes("Aktif")) {
+                return `<span class="badge bg-success text-dark">${status}</span>`;
+              } else if (status.includes("✘") || status.includes("🚫") || status.includes("Suspend") || status.includes("Blokir")) {
+                return `<span class="badge bg-danger">${status}</span>`;
+              } else {
+                return `<span class="badge bg-warning text-dark">${status}</span>`;
+              }
+            };
+
+            html += `
+              <tr>
+                <td class="fw-bold text-success">${r.URL}</td>
+                <td>${badge(r["Google Index"])}</td>
+                <td>${badge(r["SafeBrowsing"])}</td>
+                <td>${badge(r["Nawala"])}</td>
+                <td>${badge(r["Hosting"])}</td>
+              </tr>
+            `;
+          });
+
+          html += `
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          `;
+          resultContainer.innerHTML += html;
+
+          resultContainer.innerHTML += `
+    <div class="card shadow p-3 mt-4 w-100">
+  <div class="card-body">
+    <h4 class="fw-bold text-success mb-3" style="text-shadow:0 0 8px #76b900;">
+      📘 Penjelasan Lengkap & Solusi Masalah Domain
+    </h4>
+    <p class="text-light">
+      Hasil pengecekan di atas memberikan status berbeda-beda untuk setiap domain.
+      Simbol <span class="text-success">✔</span> menandakan kondisi baik/aman, 
+      <span class="text-danger">✘</span> berarti ada masalah serius, 
+      sedangkan <span class="text-warning">⚠</span> menandakan error atau kendala teknis. 
+      Berikut ini penjelasan detail beserta langkah solusi praktis dan jalur bantuan online yang bisa Anda gunakan:
+    </p>
+
+    <!-- Google Index -->
+    <h5 class="text-success mt-3">🔍 Google Index</h5>
+    <p class="text-light">
+      Google Index menunjukkan apakah domain Anda sudah tercatat di database mesin pencari Google. 
+      Jika <span class="text-success">✔ Indeks</span>, maka website sudah bisa ditemukan di hasil pencarian. 
+      Namun jika <span class="text-danger">✘ Tidak Indeks</span>, artinya Google belum mengenali atau merayapi domain Anda.
+    </p>
+    <p class="text-light"><em>Solusi & Jalan Keluar:</em></p>
+    <ul class="text-light">
+      <li>Daftarkan website di <a href="https://search.google.com/search-console" target="_blank" class="text-success">Google Search Console</a>.</li>
+      <li>Pastikan Anda memiliki file <code>sitemap.xml</code> lalu submit di Search Console.</li>
+      <li>Periksa apakah file <code>robots.txt</code> atau meta tag <code>noindex</code> menghalangi Google.</li>
+      <li>Bangun backlink berkualitas agar domain lebih cepat terindeks.</li>
+      <li>Baca panduan resmi: <a href="https://developers.google.com/search/docs/fundamentals/get-on-google" target="_blank" class="text-success">Cara agar website muncul di Google</a>.</li>
+    </ul>
+
+    <!-- SafeBrowsing -->
+    <h5 class="text-success mt-4">🛡️ SafeBrowsing</h5>
+    <p class="text-light">
+      Google SafeBrowsing mendeteksi apakah domain mengandung malware, phishing, atau aktivitas berbahaya lainnya. 
+      Status <span class="text-success">✔ Aman</span> berarti website Anda tidak diblokir. 
+      Jika muncul <span class="text-danger">🚫 Phishing/Malware</span>, domain dianggap berbahaya.
+    </p>
+    <p class="text-light"><em>Solusi & Jalan Keluar:</em></p>
+    <ul class="text-light">
+      <li>Lakukan scan penuh dengan <a href="https://sitecheck.sucuri.net/" target="_blank" class="text-success">Sucuri SiteCheck</a> atau <a href="https://www.virustotal.com/" target="_blank" class="text-success">VirusTotal</a>.</li>
+      <li>Hapus file yang terinfeksi, update CMS/WordPress/plugin ke versi terbaru.</li>
+      <li>Pastikan SSL/TLS aktif untuk keamanan tambahan.</li>
+      <li>Ajukan review ulang di <a href="https://transparencyreport.google.com/safe-browsing/search" target="_blank" class="text-success">Google Transparency Report</a>.</li>
+      <li>Baca panduan keamanan Google: <a href="https://developers.google.com/web/fundamentals/security/hacked" target="_blank" class="text-success">Mengatasi Website yang Diretas</a>.</li>
+    </ul>
+
+    <!-- Nawala -->
+    <h5 class="text-success mt-4">🚫 Nawala / TrustPositif</h5>
+    <p class="text-light">
+      Sistem filter internet Indonesia (TrustPositif/Nawala) memblokir domain yang dianggap melanggar regulasi. 
+      Jika status <span class="text-danger">🚫 Blokir</span>, maka domain tidak bisa diakses dari jaringan Indonesia tertentu.
+    </p>
+    <p class="text-light"><em>Solusi & Jalan Keluar:</em></p>
+    <ul class="text-light">
+      <li>Ajukan banding atau klarifikasi di <a href="https://trustpositif.kominfo.go.id/" target="_blank" class="text-success">Kominfo TrustPositif</a>.</li>
+      <li>Gunakan domain alternatif (misalnya .net, .org, atau TLD internasional lain).</li>
+      <li>Pertimbangkan menggunakan layanan CDN/DNS publik seperti <span class="text-success">Cloudflare (1.1.1.1)</span> atau <span class="text-success">Google DNS (8.8.8.8)</span>.</li>
+      <li>Pastikan konten website Anda sesuai regulasi lokal agar tidak diblokir lagi.</li>
+    </ul>
+
+    <!-- Hosting -->
+    <h5 class="text-success mt-4">🌐 Hosting</h5>
+    <p class="text-light">
+      Status hosting menunjukkan apakah server domain masih aktif. 
+      <span class="text-success">✔ Aktif</span> berarti normal, 
+      <span class="text-danger">🚫 Suspend</span> artinya hosting dihentikan sementara (biasanya karena pembayaran atau pelanggaran).
+    </p>
+    <p class="text-light"><em>Solusi & Jalan Keluar:</em></p>
+    <ul class="text-light">
+      <li>Login ke akun hosting Anda (contoh: <a href="https://www.hostinger.co.id/login" target="_blank" class="text-success">Hostinger</a>, <a href="https://my.idcloudhost.com/" target="_blank" class="text-success">IDCloudHost</a>, dll).</li>
+      <li>Cek email notifikasi terkait alasan suspend.</li>
+      <li>Jika karena pembayaran, segera lakukan perpanjangan.</li>
+      <li>Jika karena pelanggaran, hubungi support hosting untuk klarifikasi dan minta reaktivasi.</li>
+    </ul>
+
+    <!-- Error -->
+    <h5 class="text-success mt-4">⚠ Error / Tidak Bisa Akses</h5>
+    <p class="text-light">
+      Status ini muncul jika domain tidak merespons, DNS bermasalah, atau server down. 
+      Bisa juga terjadi karena konfigurasi salah atau domain expired.
+    </p>
+    <p class="text-light"><em>Solusi & Jalan Keluar:</em></p>
+    <ul class="text-light">
+      <li>Cek DNS dengan <a href="https://dnschecker.org/" target="_blank" class="text-success">DNS Checker</a>.</li>
+      <li>Pastikan domain masih aktif dengan <a href="https://whois.domaintools.com/" target="_blank" class="text-success">Whois Lookup</a>.</li>
+      <li>Coba akses website dengan jaringan/ISP lain.</li>
+      <li>Jika perlu, hubungi penyedia domain (registrar) seperti <a href="https://www.namecheap.com/" target="_blank" class="text-success">Namecheap</a> atau <a href="https://www.niagahoster.co.id/" target="_blank" class="text-success">Niagahoster</a>.</li>
+    </ul>
+
+    <p class="text-light mt-4">
+      👉 Dengan panduan ini, Anda tidak hanya tahu status domain tetapi juga langsung punya langkah konkrit untuk memperbaikinya. 
+      Selalu lakukan monitoring berkala agar website tetap aman, aktif, dan mudah ditemukan oleh pengguna.
+    </p>
+    </div>
+    </div>
+
+  `;
+        } else {
+          resultContainer.innerHTML += `<p class="text-warning mt-3">⚠ Tidak ada domain valid.</p>`;
+        }
+
+      } catch (err) {
+        resultContainer.innerHTML = `<p class="text-danger mt-3">⚠ Error saat memeriksa.</p>`;
+      }
+
+      // reset tombol
+      cekBtn.disabled = false;
+      btnText.textContent = "🔎 Cek Sekarang";
+      btnSpinner.classList.add("d-none");
+    });
+  </script>
+</body>
+
+</html>
